@@ -1,0 +1,110 @@
+// backend/prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL") // Supabase connection string (pooled, port 6543 for serverless-friendly)
+}
+
+enum ChannelType {
+  TELEGRAM
+  WHATSAPP
+  INSTAGRAM
+  TIKTOK
+}
+
+enum MessageDirection {
+  IN
+  OUT
+}
+
+enum MessageStatus {
+  SENT
+  DELIVERED
+  FAILED
+}
+
+/// Карточка клиента. Единая для всех каналов — если клиент пишет
+/// сегодня в Telegram, а завтра в WhatsApp с тем же телефоном,
+/// это одна и та же карточка.
+model Client {
+  id             String    @id @default(cuid())
+  name           String?
+  phone          String?   @unique
+  carMake        String?
+  carModel       String?
+  notes          String?
+  firstContactAt DateTime  @default(now())
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  conversations  Conversation[]
+
+  @@index([phone])
+}
+
+/// Один диалог = один канал + один внешний идентификатор чата
+/// (chat_id в Telegram, chatId в Green API, sender.id в Instagram и т.д.)
+model Conversation {
+  id            String      @id @default(cuid())
+  client        Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId      String
+  channel       ChannelType
+  externalId    String      // идентификатор диалога в конкретном канале
+  externalName  String?     // имя/username, как он представлен в канале (для UI)
+  unread        Boolean     @default(true)
+  lastMessageAt DateTime    @default(now())
+  createdAt     DateTime    @default(now())
+
+  messages      Message[]
+
+  // Один и тот же чат в одном канале не должен задваиваться
+  @@unique([channel, externalId])
+  @@index([clientId])
+}
+
+/// История сообщений внутри диалога.
+model Message {
+  id             String            @id @default(cuid())
+  conversation   Conversation      @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  conversationId String
+  direction      MessageDirection
+  text           String
+  status         MessageStatus     @default(SENT)
+  rawPayload     Json?             // сырой webhook-пейлоад — полезно для отладки
+  externalMessageId String?
+  createdAt      DateTime          @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+/// Настройки подключения каждого канала (токены и т.п.).
+/// В MVP это одна строка на канал, т.к. администратор один.
+model ChannelConfig {
+  id            String      @id @default(cuid())
+  channel       ChannelType @unique
+  isActive      Boolean     @default(true)
+
+  // Telegram
+  botToken      String?
+
+  // WhatsApp (Green API / Ultramsg — оба используют похожую пару instance+token)
+  apiInstanceId String?
+  apiToken      String?
+
+  // Instagram (Meta Graph API)
+  pageAccessToken String?
+  igBusinessId    String?
+  verifyToken     String?     // для верификации GET-запроса от Meta при подключении вебхука
+
+  // TikTok (заглушка на будущее)
+  tiktokAppId     String?
+  tiktokAppSecret String?
+  tiktokAccessToken String?
+
+  extra         Json?
+  updatedAt     DateTime    @updatedAt
+}

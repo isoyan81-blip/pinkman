@@ -1,0 +1,20 @@
+# backend/.env.example
+# Скопируйте в .env и заполните реальными значениями.
+
+PORT=4000
+CORS_ORIGIN=http://localhost:5173
+
+# Supabase -> Project Settings -> Database -> Connection string (Transaction pooler, порт 6543)
+DATABASE_URL="postgresql://postgres.xxxx:PASSWORD@aws-0-region.pooler.supabase.com:6543/postgres?pgbouncer=true"
+
+# Telegram: получить у @BotFather командой /newbot
+TELEGRAM_BOT_TOKEN=
+
+# Green API (green-api.com): личный кабинет -> ваш инстанс
+GREEN_API_INSTANCE_ID=
+GREEN_API_TOKEN=
+
+# Meta for Developers -> ваше приложение -> Instagram -> Access Tokens
+META_PAGE_ACCESS_TOKEN=
+# Придумайте любую строку — её же укажете в форме подписки на вебхук в кабинете Meta
+META_VERIFY_TOKEN=change-me-to-a-random-string
